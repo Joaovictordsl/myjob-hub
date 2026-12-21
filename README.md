@@ -5,7 +5,7 @@ fase está cada processo, o que aguarda resposta e como cada vaga evoluiu ao
 longo do tempo.
 
 **Stack:** Go (API REST, `net/http` da biblioteca padrão) · PostgreSQL · React +
-TypeScript (em breve) · IA com MCP e RAG (roadmap)
+TypeScript (Vite) · IA com MCP e RAG (roadmap)
 
 ## Arquitetura
 
@@ -24,7 +24,7 @@ myjob-hub/
 │   │   ├── status/           # as fases do funil (sem banco, vocabulário compartilhado)
 │   │   └── platform/         # config, banco + migrations, utilidades HTTP
 │   └── migrations/           # SQL versionado (goose), embutido no binário
-├── web/                      # frontend React (passo 3)
+├── web/                      # frontend React + TypeScript (kanban)
 ├── docker-compose.yml        # Postgres local
 └── Makefile
 ```
@@ -56,11 +56,12 @@ com a data do dia.
 
 ## Rodando localmente
 
-Requisitos: Go 1.24+ e Docker.
+Requisitos: Go 1.24+, Node 20+ e Docker (ou um Postgres local com o usuário `myjob`).
 
 ```bash
 make db-up   # sobe o Postgres (cria também o banco myjob_test)
 make run     # aplica as migrations e sobe a API em :8080
+make web     # em outro terminal: sobe o frontend em http://localhost:5173
 make test    # testes de unidade e de integração
 ```
 
@@ -99,6 +100,6 @@ curl -X POST localhost:8080/api/applications/1/status \
 
 - [x] **1. Base:** monorepo, Postgres, migrations, módulo de candidaturas com histórico de fases, testes e CI
 - [ ] **2. API completa:** resumo por fase, vagas paradas há mais de X dias, paginação
-- [ ] **3. Interface:** kanban em React + TypeScript e tela de detalhes
+- [x] **3. Interface:** kanban em React + TypeScript e tela de detalhes
 - [ ] **4. IA e deploy:** servidor MCP expondo a API como ferramentas para agentes; RAG com
       embeddings no pgvector (descrições de vaga, anotações e CV); deploy

@@ -1,7 +1,7 @@
 DATABASE_URL      ?= postgres://myjob:myjob@localhost:5432/myjob?sslmode=disable
 TEST_DATABASE_URL ?= postgres://myjob:myjob@localhost:5432/myjob_test?sslmode=disable
 
-.PHONY: db-up db-down run test test-unit lint
+.PHONY: db-up db-down run web test test-unit lint
 
 db-up:        ## sobe o Postgres no Docker
 	docker compose up -d --wait postgres
@@ -11,6 +11,9 @@ db-down:      ## derruba o Postgres (os dados ficam no volume)
 
 run:          ## roda a API (aplica as migrations ao subir)
 	cd backend && DATABASE_URL="$(DATABASE_URL)" go run ./cmd/api
+
+web:          ## sobe o frontend em http://localhost:5173
+	cd web && npm install && npm run dev
 
 test:         ## testes de unidade e de integração
 	cd backend && TEST_DATABASE_URL="$(TEST_DATABASE_URL)" go test -race -count=1 ./...
