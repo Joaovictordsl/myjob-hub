@@ -1,0 +1,18 @@
+# Go
+/backend/bin/
+*.test
+*.out
+
+# Node / frontend
+node_modules/
+dist/
+
+# Ambiente
+.env
+.env.*
+!.env.example
+
+# Editor / SO
+.idea/
+.vscode/
+.DS_Store
