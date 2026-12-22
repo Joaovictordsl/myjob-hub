@@ -32,13 +32,13 @@ type PostgresStore struct {
 func NewPostgresStore(db *pgxpool.Pool) *PostgresStore { return &PostgresStore{db: db} }
 
 const selectCols = `id, company_id, role, job_url, location, work_model::text, salary_min, salary_max,
-	currency, source, notes, status, applied_at::text, created_at, updated_at`
+	currency, source, notes, status, applied_at::text, created_at, updated_at, description`
 
 func scanApp(row pgx.Row) (Application, error) {
 	var a Application
 	err := row.Scan(&a.ID, &a.CompanyID, &a.Role, &a.JobURL, &a.Location, &a.WorkModel,
 		&a.SalaryMin, &a.SalaryMax, &a.Currency, &a.Source, &a.Notes, &a.Status,
-		&a.AppliedAt, &a.CreatedAt, &a.UpdatedAt)
+		&a.AppliedAt, &a.CreatedAt, &a.UpdatedAt, &a.Description)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, httpx.ErrNotFound
 	}
@@ -53,12 +53,12 @@ func (s *PostgresStore) Create(ctx context.Context, companyID int64, st status.S
 		app, err = scanApp(tx.QueryRow(ctx, `
 			INSERT INTO applications
 				(company_id, role, job_url, location, work_model, salary_min, salary_max,
-				 currency, source, notes, status, applied_at)
+				 currency, source, notes, status, applied_at, description)
 			VALUES ($1, $2, $3, $4, $5::work_model, $6, $7, $8, $9, $10, $11::application_status,
-				COALESCE($12::date, CASE WHEN $11::application_status <> 'interest' THEN current_date END))
+				COALESCE($12::date, CASE WHEN $11::application_status <> 'interest' THEN current_date END), $13)
 			RETURNING `+selectCols,
 			companyID, *f.Role, f.JobURL, f.Location, f.WorkModel, f.SalaryMin, f.SalaryMax,
-			f.Currency, f.Source, f.Notes, st, f.AppliedAt))
+			f.Currency, f.Source, f.Notes, st, f.AppliedAt, f.Description))
 		if err != nil {
 			return err
 		}
@@ -132,11 +132,12 @@ func (s *PostgresStore) Update(ctx context.Context, id int64, companyID *int64, 
 			source     = COALESCE($10, source),
 			notes      = COALESCE($11, notes),
 			applied_at = COALESCE($12::date, applied_at),
+			description = COALESCE($13, description),
 			updated_at = now()
 		WHERE id = $1
 		RETURNING `+selectCols,
 		id, companyID, f.Role, f.JobURL, f.Location, f.WorkModel, f.SalaryMin, f.SalaryMax,
-		f.Currency, f.Source, f.Notes, f.AppliedAt))
+		f.Currency, f.Source, f.Notes, f.AppliedAt, f.Description))
 }
 
 func (s *PostgresStore) Delete(ctx context.Context, id int64) error {

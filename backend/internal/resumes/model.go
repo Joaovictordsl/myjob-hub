@@ -13,6 +13,9 @@ const (
 	StatusReady   = "ready"
 )
 
+// EmailPlaceholder ocupa o lugar do e-mail até o usuário preenchê-lo.
+const EmailPlaceholder = "SEU_EMAIL"
+
 // Resume é um currículo-base, em Markdown.
 type Resume struct {
 	ID        int64     `json:"id"`
@@ -42,6 +45,7 @@ type Tailored struct {
 	JobDescription *string                   `json:"job_description,omitempty"`
 	Content        *string                   `json:"content,omitempty"`
 	Notes          *string                   `json:"notes,omitempty"`
+	Fit            *Fit                      `json:"fit,omitempty"`
 	CreatedAt      time.Time                 `json:"created_at"`
 	UpdatedAt      time.Time                 `json:"updated_at"`
 }
@@ -56,4 +60,5 @@ type SaveInput struct {
 	BaseResumeID  int64
 	Content       string
 	Notes         string
+	Fit           []FitItem
 }

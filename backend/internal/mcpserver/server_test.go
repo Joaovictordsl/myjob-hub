@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -12,6 +13,7 @@ import (
 	"myjob-hub/backend/internal/platform/httpx"
 	"myjob-hub/backend/internal/resumes"
 	"myjob-hub/backend/internal/status"
+	"myjob-hub/backend/internal/submissions"
 )
 
 // fakeApps guarda a última entrada recebida e devolve dados fixos.
@@ -73,15 +75,39 @@ func (f *fakeResumes) Save(_ context.Context, in resumes.SaveInput) (resumes.Tai
 	return resumes.Tailored{ID: 7, ApplicationID: in.ApplicationID, Status: resumes.StatusReady}, nil
 }
 
-func connect(t *testing.T, f *fakeApps) *mcp.ClientSession {
-	return connectWith(t, f, &fakeResumes{})
+// fakeSubmissions guarda o que o agente gravou.
+type fakeSubmissions struct {
+	form   []submissions.Question
+	result string
 }
 
-func connectWith(t *testing.T, f *fakeApps, cvs *fakeResumes) *mcp.ClientSession {
+func (f *fakeSubmissions) List(context.Context) ([]submissions.Submission, error) {
+	return []submissions.Submission{}, nil
+}
+
+func (f *fakeSubmissions) Requested(context.Context) ([]submissions.Submission, error) {
+	return []submissions.Submission{{ApplicationID: 1, Status: submissions.StatusRequested}}, nil
+}
+
+func (f *fakeSubmissions) SaveForm(_ context.Context, id int64, q []submissions.Question) (submissions.Submission, error) {
+	f.form = q
+	return submissions.Submission{ApplicationID: id, Questions: q}, nil
+}
+
+func (f *fakeSubmissions) Report(_ context.Context, id int64, result, _ string) (submissions.Submission, error) {
+	f.result = result
+	return submissions.Submission{ApplicationID: id, Status: result}, nil
+}
+
+func connect(t *testing.T, f *fakeApps) *mcp.ClientSession {
+	return connectWith(t, f, &fakeResumes{}, &fakeSubmissions{})
+}
+
+func connectWith(t *testing.T, f *fakeApps, cvs *fakeResumes, subs *fakeSubmissions) *mcp.ClientSession {
 	t.Helper()
 	ctx := context.Background()
 	ct, st := mcp.NewInMemoryTransports()
-	if _, err := New(f, cvs).Connect(ctx, st, nil); err != nil {
+	if _, err := New(f, cvs, subs).Connect(ctx, st, nil); err != nil {
 		t.Fatal(err)
 	}
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(ctx, ct, nil)
@@ -119,12 +145,13 @@ func TestTools(t *testing.T) {
 		got[tool.Name] = true
 	}
 	for _, name := range []string{"list_applications", "get_application", "create_application", "update_application", "change_status",
-		"list_resumes", "list_resume_requests", "save_tailored_resume"} {
+		"list_resumes", "list_resume_requests", "save_tailored_resume",
+		"save_application_form", "list_submissions", "list_submission_requests", "report_submission"} {
 		if !got[name] {
 			t.Errorf("faltou a ferramenta %s", name)
 		}
 	}
-	if len(got) != 8 {
+	if len(got) != 12 {
 		t.Errorf("ferramentas inesperadas: %v", got)
 	}
 }
@@ -175,7 +202,7 @@ func TestWrites(t *testing.T) {
 
 func TestResumes(t *testing.T) {
 	cvs := &fakeResumes{}
-	cs := connectWith(t, &fakeApps{}, cvs)
+	cs := connectWith(t, &fakeApps{}, cvs, &fakeSubmissions{})
 
 	out, _ := call(t, cs, "list_resumes", map[string]any{"track": "go"})
 	if out["count"] != float64(1) {
@@ -185,8 +212,31 @@ func TestResumes(t *testing.T) {
 	if out["count"] != float64(1) {
 		t.Errorf("list_resume_requests: %v", out)
 	}
-	out, _ = call(t, cs, "save_tailored_resume", map[string]any{"application_id": 1, "base_resume_id": 2, "content": "# Ana", "notes": "ok"})
-	if out["status"] != "ready" || cvs.saved != (resumes.SaveInput{ApplicationID: 1, BaseResumeID: 2, Content: "# Ana", Notes: "ok"}) {
+	out, _ = call(t, cs, "save_tailored_resume", map[string]any{"application_id": 1, "base_resume_id": 2, "content": "# Ana", "notes": "ok",
+		"fit": []map[string]any{{"requirement": "Go", "level": "match", "required": true, "evidence": "API"}}})
+	if out["status"] != "ready" || !reflect.DeepEqual(cvs.saved, resumes.SaveInput{ApplicationID: 1, BaseResumeID: 2, Content: "# Ana", Notes: "ok",
+		Fit: []resumes.FitItem{{Requirement: "Go", Level: resumes.FitMatch, Required: true, Evidence: "API"}}}) {
 		t.Errorf("save_tailored_resume: %v %+v", out, cvs.saved)
+	}
+}
+
+func TestSubmissions(t *testing.T) {
+	subs := &fakeSubmissions{}
+	cs := connectWith(t, &fakeApps{}, &fakeResumes{}, subs)
+
+	call(t, cs, "save_application_form", map[string]any{"application_id": 1, "questions": []map[string]any{{"id": "en", "label": "Inglês?"}}})
+	if len(subs.form) != 1 || subs.form[0].ID != "en" {
+		t.Errorf("save_application_form: %+v", subs.form)
+	}
+	out, _ := call(t, cs, "list_submission_requests", map[string]any{})
+	if out["count"] != float64(1) {
+		t.Errorf("list_submission_requests: %v", out)
+	}
+	if out, _ = call(t, cs, "list_submissions", map[string]any{}); out["count"] != float64(0) {
+		t.Errorf("list_submissions: %v", out)
+	}
+	call(t, cs, "report_submission", map[string]any{"application_id": 1, "result": "submitted"})
+	if subs.result != "submitted" {
+		t.Errorf("report_submission: %q", subs.result)
 	}
 }

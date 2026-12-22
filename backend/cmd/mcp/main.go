@@ -17,6 +17,7 @@ import (
 	"myjob-hub/backend/internal/platform/config"
 	"myjob-hub/backend/internal/platform/database"
 	"myjob-hub/backend/internal/resumes"
+	"myjob-hub/backend/internal/submissions"
 )
 
 func main() {
@@ -40,7 +41,9 @@ func run() error {
 	}
 
 	apps := applications.NewService(applications.NewPostgresStore(db), companies.NewService(db))
-	err = mcpserver.New(apps, resumes.NewService(resumes.NewPostgresStore(db), apps)).Run(ctx, &mcp.StdioTransport{})
+	cvs := resumes.NewService(resumes.NewPostgresStore(db), apps)
+	subs := submissions.NewService(submissions.NewPostgresStore(db), apps, cvs)
+	err = mcpserver.New(apps, cvs, subs).Run(ctx, &mcp.StdioTransport{})
 	if ctx.Err() != nil {
 		return nil // encerrado por sinal
 	}

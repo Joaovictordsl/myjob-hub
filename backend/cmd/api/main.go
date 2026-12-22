@@ -17,6 +17,7 @@ import (
 	"myjob-hub/backend/internal/platform/database"
 	"myjob-hub/backend/internal/platform/httpx"
 	"myjob-hub/backend/internal/resumes"
+	"myjob-hub/backend/internal/submissions"
 )
 
 func main() {
@@ -46,6 +47,8 @@ func run() error {
 	applicationSvc := applications.NewService(applications.NewPostgresStore(db), companySvc)
 	resumeSvc := resumes.NewService(resumes.NewPostgresStore(db), applicationSvc)
 
+	submissionSvc := submissions.NewService(submissions.NewPostgresStore(db), applicationSvc, resumeSvc)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := db.Ping(r.Context()); err != nil {
@@ -57,6 +60,7 @@ func run() error {
 	companySvc.Routes(mux)
 	applicationSvc.Routes(mux)
 	resumeSvc.Routes(mux)
+	submissionSvc.Routes(mux)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

@@ -138,8 +138,8 @@ export default function App() {
         (applying ? (
           <ApplyPage
             applications={filtered}
-            statuses={statuses}
             selectedId={Number(location.searchParams.get('vaga')) || null}
+            versionId={Number(location.searchParams.get('curriculo')) || null}
             onChanged={upsert}
           />
         ) : (

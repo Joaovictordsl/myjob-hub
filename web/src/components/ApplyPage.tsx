@@ -1,49 +1,80 @@
 import { useEffect, useState } from 'react'
-import { api, trackLabels, type Application, type Resume, type StatusInfo, type TailoredResume, type Track } from '../api'
+import { api, EMAIL_PLACEHOLDER, trackLabels, type Application, type Resume, type Submission, type TailoredResume } from '../api'
 import { navigate } from '../router'
-import { formatDateTime } from '../format'
 import { BaseResumes } from './BaseResumes'
-import { ResumeDocument } from './ResumeDocument'
+import { JobPanel } from './JobPanel'
 
 const POLL_MS = 5000
 
 interface Props {
   applications: Application[]
-  statuses: StatusInfo[]
   selectedId: number | null
+  versionId: number | null // versão do currículo pedida na URL, usada para gerar o PDF
   onChanged: (app: Application) => void
 }
 
 // Página /candidatar: escolher a vaga, pedir o currículo ao agente e baixar o PDF.
-export function ApplyPage({ applications, statuses, selectedId, onChanged }: Props) {
+export function ApplyPage({ applications, selectedId, versionId, onChanged }: Props) {
   const [resumes, setResumes] = useState<Resume[]>([])
   const [tailored, setTailored] = useState<TailoredResume[]>([])
+  const [submissions, setSubmissions] = useState<Submission[]>([])
   const [loaded, setLoaded] = useState(false)
   const [managing, setManaging] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    Promise.all([api.resumes(), api.tailoredResumes()])
-      .then(([base, list]) => {
+    Promise.all([api.resumes(), api.tailoredResumes(), api.submissions()])
+      .then(([base, list, subs]) => {
         setResumes(base)
         setTailored(list)
+        setSubmissions(subs)
         setLoaded(true)
       })
       .catch((e) => setError(e.message))
   }, [])
 
-  // Enquanto houver pedido em aberto, verifica se o agente já terminou.
-  const waiting = tailored.some((t) => t.status === 'pending')
+  // Enquanto houver algo com o agente, verifica se ele já terminou.
+  const waiting =
+    tailored.some((t) => t.status === 'pending') || submissions.some((s) => s.status === 'requested')
   useEffect(() => {
     if (!waiting) return
-    const timer = setInterval(() => {
-      api.tailoredResumes().then(setTailored, () => {}) // falha passageira: tenta na próxima
+    const timer = setInterval(async () => {
+      try {
+        const [list, subs] = await Promise.all([api.tailoredResumes(), api.submissions()])
+        const sent = subs.filter(
+          (s) =>
+            s.status === 'submitted' &&
+            submissions.some((old) => old.application_id === s.application_id && old.status === 'requested'),
+        )
+        for (const s of sent) onChanged(await api.get(s.application_id))
+        setTailored(list)
+        setSubmissions(subs)
+      } catch {
+        // falha passageira: tenta na próxima
+      }
     }, POLL_MS)
     return () => clearInterval(timer)
-  }, [waiting])
+  }, [waiting, submissions, onChanged])
 
-  const isFinal = (a: Application) => statuses.find((s) => s.value === a.status)?.final ?? false
-  const open = applications.filter((a) => !isFinal(a) || a.id === selectedId)
+  // Troca o marcador pelo e-mail nos currículos-base e nos já montados.
+  async function fillEmail(email: string) {
+    const swap = (text: string) => text.replaceAll(EMAIL_PLACEHOLDER, email)
+    for (const r of resumes.filter((r) => r.content.includes(EMAIL_PLACEHOLDER))) {
+      const saved = await api.updateResume(r.id, {
+        title: r.title,
+        track: r.track,
+        language: r.language,
+        content: swap(r.content),
+      })
+      setResumes((list) => list.map((x) => (x.id === saved.id ? saved : x)))
+    }
+    for (const t of tailored.filter((t) => t.content?.includes(EMAIL_PLACEHOLDER))) {
+      upsert(await api.editTailored(t.id, swap(t.content ?? '')))
+    }
+  }
+
+  // Só vagas em que ainda não houve candidatura. As demais ficam no quadro.
+  const open = applications.filter((a) => a.status === 'interest')
   const selected = applications.find((a) => a.id === selectedId)
 
   const upsert = (t: TailoredResume) =>
@@ -74,6 +105,8 @@ export function ApplyPage({ applications, statuses, selectedId, onChanged }: Pro
           <ul className="job-list">
             {open.map((a) => {
               const mine = tailored.filter((t) => t.application_id === a.id)
+              const sub = submissions.find((s) => s.application_id === a.id)
+              const fit = mine.find((t) => t.status === 'ready')?.fit
               return (
                 <li key={a.id}>
                   <button
@@ -83,7 +116,12 @@ export function ApplyPage({ applications, statuses, selectedId, onChanged }: Pro
                   >
                     <span className="card-company">{a.company?.name}</span>
                     <strong>{a.role}</strong>
-                    {mine.some((t) => t.status === 'pending') ? (
+                    {fit && <span className="job-fit">{fit.score}% de fit</span>}
+                    {sub?.status === 'requested' ? (
+                      <span className="job-state">Candidatura na fila</span>
+                    ) : sub?.status === 'needs_input' ? (
+                      <span className="job-state">Precisa de você</span>
+                    ) : mine.some((t) => t.status === 'pending') ? (
                       <span className="job-state">Aguardando o agente</span>
                     ) : (
                       mine.length > 0 && <span className="job-state">Currículo pronto</span>
@@ -93,7 +131,7 @@ export function ApplyPage({ applications, statuses, selectedId, onChanged }: Pro
               )
             })}
           </ul>
-          {open.length === 0 && <p className="hint">Nenhuma vaga aqui. Use "+ Nova vaga" para adicionar.</p>}
+          {open.length === 0 && <p className="hint">Nenhuma vaga para se candidatar. Use "+ Nova vaga" ou rode /find-jobs no Claude Code.</p>}
         </section>
       </aside>
 
@@ -106,11 +144,17 @@ export function ApplyPage({ applications, statuses, selectedId, onChanged }: Pro
           </div>
         ) : (
           loaded && (
-            <JobResume
+            <JobPanel
               key={selected.id}
               app={selected}
               versions={tailored.filter((t) => t.application_id === selected.id)}
+              initialVersion={versionId}
               hasBase={resumes.length > 0}
+              submission={submissions.find((s) => s.application_id === selected.id)}
+              onSubmission={(s) =>
+                setSubmissions((list) => [s, ...list.filter((x) => x.application_id !== s.application_id)])
+              }
+              onEmail={fillEmail}
               onSaved={upsert}
               onDeleted={(id) => setTailored((list) => list.filter((t) => t.id !== id))}
               onChanged={onChanged}
@@ -122,215 +166,4 @@ export function ApplyPage({ applications, statuses, selectedId, onChanged }: Pro
       {managing && <BaseResumes resumes={resumes} onChanged={setResumes} onClose={() => setManaging(false)} />}
     </main>
   )
-}
-
-interface JobProps {
-  app: Application
-  versions: TailoredResume[] // da mais nova à mais antiga
-  hasBase: boolean
-  onSaved: (t: TailoredResume) => void
-  onDeleted: (id: number) => void
-  onChanged: (app: Application) => void
-}
-
-function JobResume({ app, versions, hasBase, onSaved, onDeleted, onChanged }: JobProps) {
-  const pending = versions.find((t) => t.status === 'pending')
-  const ready = versions.filter((t) => t.status === 'ready')
-  const [versionId, setVersionId] = useState<number | null>(null)
-  const current = ready.find((t) => t.id === versionId) ?? ready[0]
-
-  const [track, setTrack] = useState<Track>(pending?.track ?? current?.track ?? guessTrack(app.role))
-  const [description, setDescription] = useState(pending?.job_description ?? current?.job_description ?? '')
-  const [draft, setDraft] = useState<string | null>(null) // texto em edição
-  const [copied, setCopied] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function run(action: () => Promise<void>) {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Algo deu errado')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const request = () =>
-    run(async () => {
-      onSaved(await api.requestResume(app.id, { track, job_description: description }))
-      setVersionId(null)
-    })
-
-  // O navegador sugere o título da página como nome do PDF.
-  function print() {
-    const title = document.title
-    const name = current?.content?.split('\n')[0].slice(2) ?? 'Curriculo'
-    document.title = `${name} ${app.company?.name ?? ''}`.trim().replace(/[^\p{L}\p{N}]+/gu, '_')
-    window.print()
-    document.title = title
-  }
-
-  return (
-    <>
-      <div className="no-print apply-job">
-        <header>
-          <p className="card-company">{app.company?.name}</p>
-          <h2>{app.role}</h2>
-          {app.job_url && (
-            <a className="card-link" href={app.job_url} target="_blank" rel="noreferrer">
-              Ver vaga ↗
-            </a>
-          )}
-        </header>
-
-        <div className="request">
-          <div className="chips" role="group" aria-label="Trilha do currículo">
-            {(Object.keys(trackLabels) as Track[]).map((t) => (
-              <button key={t} className="chip" aria-pressed={t === track} onClick={() => setTrack(t)}>
-                {trackLabels[t]}
-              </button>
-            ))}
-          </div>
-          <label className="field">
-            Descrição da vaga {app.job_url ? '(opcional: sem ela, o agente abre o link)' : '(esta vaga não tem link)'}
-            <textarea
-              rows={4}
-              placeholder="Cole aqui os requisitos da vaga"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-          <div className="request-actions">
-            <button
-              className="btn-primary"
-              onClick={request}
-              disabled={busy || !hasBase || (!app.job_url && !description.trim())}
-            >
-              {pending ? 'Atualizar pedido' : current ? 'Pedir nova versão' : 'Pedir currículo ao agente'}
-            </button>
-            {!hasBase && <span className="hint">Adicione um currículo-base primeiro.</span>}
-          </div>
-        </div>
-
-        {pending && (
-          <div className="pending" role="status">
-            <div>
-              <strong>Pedido na fila.</strong> Rode <code>/tailor-resume</code> no Claude Code. O currículo aparece aqui
-              quando o agente terminar.
-            </div>
-            <button
-              className="btn-ghost"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await api.removeTailored(pending.id)
-                  onDeleted(pending.id)
-                })
-              }
-            >
-              Cancelar
-            </button>
-          </div>
-        )}
-        {error && <p className="error">{error}</p>}
-
-        {current && (
-          <div className="result-bar">
-            {ready.length > 1 ? (
-              <select
-                aria-label="Versão"
-                value={current.id}
-                onChange={(e) => {
-                  setVersionId(Number(e.target.value))
-                  setDraft(null)
-                }}
-              >
-                {ready.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {trackLabels[t.track]}, {formatDateTime(t.created_at)}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className="hint">
-                {trackLabels[current.track]}, {formatDateTime(current.created_at)}
-              </span>
-            )}
-            <div className="request-actions">
-              {draft === null ? (
-                <>
-                  <button className="btn-secondary" onClick={() => setDraft(current.content ?? '')}>
-                    Editar
-                  </button>
-                  <button
-                    className="btn-secondary"
-                    onClick={() =>
-                      run(async () => {
-                        await navigator.clipboard.writeText(current.content ?? '')
-                        setCopied(true)
-                        setTimeout(() => setCopied(false), 1500)
-                      })
-                    }
-                  >
-                    {copied ? 'Copiado' : 'Copiar texto'}
-                  </button>
-                  <button className="btn-primary" onClick={print}>
-                    Baixar PDF
-                  </button>
-                  {app.status === 'interest' && (
-                    <button
-                      className="btn-secondary"
-                      disabled={busy}
-                      onClick={() => run(async () => onChanged(await api.changeStatus(app.id, 'applied')))}
-                    >
-                      Já me candidatei
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <button className="btn-ghost" onClick={() => setDraft(null)}>
-                    Cancelar
-                  </button>
-                  <button
-                    className="btn-primary"
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () => {
-                        onSaved(await api.editTailored(current.id, draft))
-                        setDraft(null)
-                      })
-                    }
-                  >
-                    Salvar
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-        {current?.notes && <p className="notes">{current.notes}</p>}
-      </div>
-
-      {current &&
-        (draft === null ? (
-          <ResumeDocument content={current.content ?? ''} />
-        ) : (
-          <textarea
-            className="code no-print"
-            aria-label="Texto do currículo"
-            rows={30}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-        ))}
-    </>
-  )
-}
-
-function guessTrack(role: string): Track {
-  return /devops|sre|reliab|cloud|infra|platform|plataforma/i.test(role) ? 'devops' : 'go'
 }

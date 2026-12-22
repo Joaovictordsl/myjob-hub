@@ -38,7 +38,14 @@ Precisa do servidor MCP `myjob-hub`. Sem ele, avise e pare: não grave direto no
    - experiência: primeiro os itens mais relevantes, com os números que já existem;
    - corte o que não ajuda. Alvo: 1 página (cerca de 550 a 650 palavras); máximo 2.
 6. Confira linha por linha: cada afirmação existe em um currículo-base?
-7. Grave com `save_tailored_resume`. Em `notes`, até 5 linhas: o que foi destacado e o que falta.
+7. Compare a vaga com os currículos-base em `fit`, um item por requisito objetivo, na ordem da vaga
+   (inclua formação, tempo de experiência, idioma e local quando ela pedir; ignore frases genéricas):
+   - `match`: um currículo-base comprova;
+   - `gap`: atende em parte ou falta comprovar;
+   - `miss`: não atende.
+   Na dúvida entre dois níveis, use o mais baixo. Marque `required` no que a vaga exige e diga em
+   `evidence` o fato que comprova ou o que falta. O hub calcula a porcentagem.
+8. Grave com `save_tailored_resume`. Em `notes`, até 5 linhas: o que foi destacado e o que falta.
 
 ## Formato
 
