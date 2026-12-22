@@ -95,6 +95,9 @@ func (s *Service) Save(ctx context.Context, in SaveInput) (Tailored, error) {
 		return Tailored{}, err
 	}
 	in.Content, in.Notes = content, strings.TrimSpace(in.Notes)
+	if in.Fit, err = cleanFit(in.Fit); err != nil {
+		return Tailored{}, err
+	}
 	if _, err := s.apps.Get(ctx, in.ApplicationID); err != nil {
 		return Tailored{}, err
 	}

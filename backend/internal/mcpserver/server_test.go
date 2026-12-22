@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -211,8 +212,10 @@ func TestResumes(t *testing.T) {
 	if out["count"] != float64(1) {
 		t.Errorf("list_resume_requests: %v", out)
 	}
-	out, _ = call(t, cs, "save_tailored_resume", map[string]any{"application_id": 1, "base_resume_id": 2, "content": "# Ana", "notes": "ok"})
-	if out["status"] != "ready" || cvs.saved != (resumes.SaveInput{ApplicationID: 1, BaseResumeID: 2, Content: "# Ana", Notes: "ok"}) {
+	out, _ = call(t, cs, "save_tailored_resume", map[string]any{"application_id": 1, "base_resume_id": 2, "content": "# Ana", "notes": "ok",
+		"fit": []map[string]any{{"requirement": "Go", "level": "match", "required": true, "evidence": "API"}}})
+	if out["status"] != "ready" || !reflect.DeepEqual(cvs.saved, resumes.SaveInput{ApplicationID: 1, BaseResumeID: 2, Content: "# Ana", Notes: "ok",
+		Fit: []resumes.FitItem{{Requirement: "Go", Level: resumes.FitMatch, Required: true, Evidence: "API"}}}) {
 		t.Errorf("save_tailored_resume: %v %+v", out, cvs.saved)
 	}
 }

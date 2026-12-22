@@ -44,6 +44,8 @@ myjob-hub/
 - `resumes`: os currículos-base em Markdown, por trilha (Go ou DevOps) e idioma.
 - `tailored_resumes`: o currículo de cada vaga. Nasce como pedido (`pending`) e
   fica `ready` quando o agente grava o texto. Há no máximo um pedido em aberto por vaga.
+  Guarda também a comparação com a vaga (`fit`): cada requisito bate, falta ou não bate. A
+  porcentagem é calculada pelo hub: obrigatório pesa 2, desejável pesa 1, e "falta" vale metade.
 - `submissions`: as perguntas do formulário de cada vaga, as respostas e o andamento
   (`draft`, `requested`, `needs_input`, `submitted`). Dados sensíveis nunca são guardados.
 
@@ -127,7 +129,7 @@ banco: a API não precisa estar no ar.
 | `change_status`      | muda a fase e grava o motivo no histórico              |
 | `list_resumes`       | currículos-base completos, com filtro por trilha       |
 | `list_resume_requests` | pedidos de currículo em aberto, com a vaga           |
-| `save_tailored_resume` | grava o currículo da vaga e conclui o pedido         |
+| `save_tailored_resume` | grava o currículo e o fit da vaga e conclui o pedido |
 | `save_application_form` | grava as perguntas do formulário para revisão       |
 | `list_submissions`   | formulários de todas as vagas, com as respostas        |
 | `list_submission_requests` | candidaturas aprovadas para envio                |

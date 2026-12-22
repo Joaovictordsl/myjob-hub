@@ -91,6 +91,18 @@ export interface Resume extends ResumeInput {
   updated_at: string
 }
 
+export interface FitItem {
+  requirement: string
+  level: 'match' | 'gap' | 'miss'
+  required?: boolean
+  evidence: string
+}
+
+export interface Fit {
+  score: number // 0 a 100
+  items: FitItem[]
+}
+
 export interface TailoredResume {
   id: number
   application_id: number
@@ -100,6 +112,7 @@ export interface TailoredResume {
   job_description?: string
   content?: string
   notes?: string
+  fit?: Fit
   created_at: string
 }
 

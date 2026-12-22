@@ -39,7 +39,8 @@ func setup(t *testing.T) env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cv, err := cvs.Save(ctx, resumes.SaveInput{ApplicationID: app.ID, BaseResumeID: base.ID, Content: "# Ana"})
+	cv, err := cvs.Save(ctx, resumes.SaveInput{ApplicationID: app.ID, BaseResumeID: base.ID, Content: "# Ana",
+		Fit: []resumes.FitItem{{Requirement: "Go", Level: resumes.FitMatch, Required: true, Evidence: "API"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

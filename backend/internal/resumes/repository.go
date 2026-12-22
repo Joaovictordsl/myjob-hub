@@ -34,7 +34,7 @@ func NewPostgresStore(db *pgxpool.Pool) *PostgresStore { return &PostgresStore{d
 
 const (
 	resumeCols   = `id, title, track, language, content, created_at, updated_at`
-	tailoredCols = `id, application_id, base_resume_id, track, status, job_description, content, notes, created_at, updated_at`
+	tailoredCols = `id, application_id, base_resume_id, track, status, job_description, content, notes, fit, created_at, updated_at`
 )
 
 func scanResume(row pgx.CollectableRow) (Resume, error) {
@@ -45,8 +45,10 @@ func scanResume(row pgx.CollectableRow) (Resume, error) {
 
 func scanTailored(row pgx.CollectableRow) (Tailored, error) {
 	var t Tailored
+	var fit []FitItem
 	err := row.Scan(&t.ID, &t.ApplicationID, &t.BaseResumeID, &t.Track, &t.Status,
-		&t.JobDescription, &t.Content, &t.Notes, &t.CreatedAt, &t.UpdatedAt)
+		&t.JobDescription, &t.Content, &t.Notes, &fit, &t.CreatedAt, &t.UpdatedAt)
+	t.Fit = newFit(fit)
 	return t, err
 }
 
@@ -129,16 +131,16 @@ func (s *PostgresStore) Save(ctx context.Context, in SaveInput, track string) (T
 		var err error
 		out, err = one(ctx, tx, scanTailored, `
 			UPDATE tailored_resumes SET status = 'ready', base_resume_id = $2, track = $3,
-				content = $4, notes = NULLIF($5, ''), updated_at = now()
+				content = $4, notes = NULLIF($5, ''), fit = $6, updated_at = now()
 			WHERE application_id = $1 AND status = 'pending'
-			RETURNING `+tailoredCols, in.ApplicationID, in.BaseResumeID, track, in.Content, in.Notes)
+			RETURNING `+tailoredCols, in.ApplicationID, in.BaseResumeID, track, in.Content, in.Notes, in.Fit)
 		if !errors.Is(err, httpx.ErrNotFound) {
 			return err
 		}
 		out, err = one(ctx, tx, scanTailored, `
-			INSERT INTO tailored_resumes (application_id, base_resume_id, track, status, content, notes)
-			VALUES ($1, $2, $3, 'ready', $4, NULLIF($5, ''))
-			RETURNING `+tailoredCols, in.ApplicationID, in.BaseResumeID, track, in.Content, in.Notes)
+			INSERT INTO tailored_resumes (application_id, base_resume_id, track, status, content, notes, fit)
+			VALUES ($1, $2, $3, 'ready', $4, NULLIF($5, ''), $6)
+			RETURNING `+tailoredCols, in.ApplicationID, in.BaseResumeID, track, in.Content, in.Notes, in.Fit)
 		return err
 	})
 	return out, err

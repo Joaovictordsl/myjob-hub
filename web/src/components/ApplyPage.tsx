@@ -106,6 +106,7 @@ export function ApplyPage({ applications, selectedId, versionId, onChanged }: Pr
             {open.map((a) => {
               const mine = tailored.filter((t) => t.application_id === a.id)
               const sub = submissions.find((s) => s.application_id === a.id)
+              const fit = mine.find((t) => t.status === 'ready')?.fit
               return (
                 <li key={a.id}>
                   <button
@@ -115,6 +116,7 @@ export function ApplyPage({ applications, selectedId, versionId, onChanged }: Pr
                   >
                     <span className="card-company">{a.company?.name}</span>
                     <strong>{a.role}</strong>
+                    {fit && <span className="job-fit">{fit.score}% de fit</span>}
                     {sub?.status === 'requested' ? (
                       <span className="job-state">Candidatura na fila</span>
                     ) : sub?.status === 'needs_input' ? (

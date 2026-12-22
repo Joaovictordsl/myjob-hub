@@ -9,6 +9,7 @@ import {
   type Track,
 } from '../api'
 import { formatDateTime, formatSalary, workModelLabels } from '../format'
+import { FitPanel } from './FitPanel'
 import { JobDescription } from './JobDescription'
 import { ResumeDocument } from './ResumeDocument'
 import { SubmissionPanel } from './SubmissionPanel'
@@ -163,6 +164,7 @@ export function JobPanel({
           </form>
         )}
 
+        {current?.fit && <FitPanel fit={current.fit} />}
         <JobDescription app={app} onChanged={onChanged} />
 
         {pending && (

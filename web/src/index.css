@@ -16,6 +16,7 @@
   --ring: oklch(60% 0.09 118);
   --danger: oklch(70.4% 0.191 22.216);
   --warning: oklch(82.8% 0.15 84.429);
+  --fit-match: oklch(75% 0.15 155);
   --radius: 14px;
 
   --st-interest: #8b949e;
@@ -52,6 +53,7 @@
   --ring: #5b6f00;
   --danger: oklch(52% 0.22 27.325);
   --warning: oklch(52% 0.14 48.998);
+  --fit-match: oklch(50% 0.13 155);
 
   --st-interest: #7d858d;
   --st-applied: #2a78d6;
@@ -742,6 +744,106 @@ a:focus-visible,
 
 .job-header .card-meta {
   margin-top: 8px;
+}
+
+.job-fit {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fit {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.fit header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.fit h3 {
+  font-size: 13px;
+}
+
+.fit-score {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fit-bar {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.fit-bar span {
+  display: block;
+  height: 100%;
+  background: var(--fit-match);
+}
+
+.fit-blocked {
+  margin-top: 12px;
+  color: var(--danger);
+}
+
+.fit-group {
+  margin-top: 16px;
+}
+
+.fit-group h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--fit-color);
+}
+
+.fit-match {
+  --fit-color: var(--fit-match);
+}
+
+.fit-gap {
+  --fit-color: var(--warning);
+}
+
+.fit-miss {
+  --fit-color: var(--danger);
+}
+
+.fit-group ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fit-group li {
+  position: relative;
+  padding-left: 16px;
+}
+
+.fit-group li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fit-color);
+}
+
+.fit-group .tag {
+  margin-left: 8px;
+}
+
+.fit-group p {
+  color: var(--muted);
 }
 
 .job-description {

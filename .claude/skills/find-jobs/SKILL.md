@@ -19,12 +19,13 @@ Precisa dos servidores MCP `myjob-hub` e NaGringa.
 3. Cadastre com `create_application` na fase `interest`: empresa, cargo, link oficial sem rastreio,
    local, modelo, salário se publicado, `source: NaGringa` e o texto completo da vaga em `description`
    (Markdown simples: `## ` nos títulos, `- ` nas listas), copiado da página oficial, sem resumir.
-4. Monte o currículo seguindo a skill `tailor-resume` e grave com `save_tailored_resume`.
+4. Monte o currículo e o `fit` seguindo a skill `tailor-resume` e grave com `save_tailored_resume`.
+   Toda vaga adicionada precisa ter os dois.
 5. Grave as perguntas do formulário com `save_application_form`, sem nome, contato, LinkedIn e currículo.
    No Greenhouse elas vêm em `boards-api.greenhouse.io/v1/boards/<empresa>/jobs/<id>?questions=true`.
    Marque `sensitive` em CPF, documentos, gênero, orientação, raça, deficiência, saúde, parentesco e
    salário. Só sugira `answer` se um currículo-base ou `list_submissions` comprovar.
-6. Mostre a lista: encaixe, pontos fracos, dados que faltam no formulário e o link do hub.
+6. Mostre a lista: porcentagem de fit, pontos fracos, dados que faltam no formulário e o link do hub.
 
 ## Enviar a candidatura
 

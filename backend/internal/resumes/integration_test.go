@@ -60,7 +60,7 @@ func TestRequestAndSave(t *testing.T) {
 	}
 
 	// Salvar completa o pedido; salvar de novo cria outra versão.
-	save := resumes.SaveInput{ApplicationID: app.ID, BaseResumeID: base.ID, Content: "# Ana\nv1"}
+	save := resumes.SaveInput{ApplicationID: app.ID, BaseResumeID: base.ID, Content: "# Ana\nv1", Fit: []resumes.FitItem{{Requirement: "Go", Level: resumes.FitMatch, Required: true, Evidence: "API"}}}
 	done, err := svc.Save(ctx, save)
 	if err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestErrors(t *testing.T) {
 	if _, err := svc.Request(ctx, app.ID, resumes.RequestInput{Track: "java"}); !errors.Is(err, httpx.ErrValidation) {
 		t.Errorf("trilha inválida: %v", err)
 	}
-	if _, err := svc.Save(ctx, resumes.SaveInput{ApplicationID: app.ID, BaseResumeID: 999, Content: "# Ana"}); !errors.Is(err, httpx.ErrNotFound) {
+	if _, err := svc.Save(ctx, resumes.SaveInput{ApplicationID: app.ID, BaseResumeID: 999, Content: "# Ana", Fit: []resumes.FitItem{{Requirement: "Go", Level: resumes.FitMatch, Required: true, Evidence: "API"}}}); !errors.Is(err, httpx.ErrNotFound) {
 		t.Errorf("base inexistente: %v", err)
 	}
 	if _, err := svc.Save(ctx, resumes.SaveInput{ApplicationID: app.ID, Content: "sem nome"}); !errors.Is(err, httpx.ErrValidation) {
