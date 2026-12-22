@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Application, StatusInfo, StatusValue } from '../api'
-import { daysSince, formatSalary, workModelLabels } from '../format'
+import { daysSince, formatDate, formatSalary, workModelLabels } from '../format'
 
 interface Props {
   statuses: StatusInfo[]
@@ -71,13 +71,33 @@ function Card({ app, onOpen }: { app: Application; onOpen: () => void }) {
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
       tabIndex={0}
     >
-      <p className="card-company">{app.company?.name}</p>
+      <div className="card-top">
+        <span className="avatar" aria-hidden="true">
+          {app.company?.name.charAt(0).toUpperCase()}
+        </span>
+        <p className="card-company">{app.company?.name}</p>
+        {app.applied_at && <time className="card-date">{formatDate(app.applied_at)}</time>}
+      </div>
       <h3 className="card-role">{app.role}</h3>
       <div className="card-meta">
         {app.work_model && <span className="tag">{workModelLabels[app.work_model]}</span>}
         {app.location && <span className="tag">{app.location}</span>}
         {salary && <span className="tag">{salary}</span>}
       </div>
+      {app.job_url && (
+        <a
+          className="card-link"
+          href={app.job_url}
+          target="_blank"
+          rel="noreferrer"
+          draggable={false}
+          // Abre só a vaga, sem abrir também o painel de detalhes.
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          Ver vaga ↗
+        </a>
+      )}
       {!finalStatus && idle >= STALE_DAYS && (
         <p className="card-stale">Parada há {idle} dias</p>
       )}

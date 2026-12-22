@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "myjob-hub": {
+      "command": "go",
+      "args": ["run", "-C", "${CLAUDE_PROJECT_DIR:-.}/backend", "./cmd/mcp"]
+    }
+  }
+}

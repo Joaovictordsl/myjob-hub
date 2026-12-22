@@ -16,3 +16,23 @@ dist/
 .idea/
 .vscode/
 .DS_Store
+
+# Dados pessoais: currículos e exportações do banco ficam fora do repositório
+*.pdf
+*.doc
+*.docx
+/curriculos/
+/backups/
+*.dump
+*.sql.gz
+
+# Credenciais
+*.pem
+*.key
+credentials*.json
+
+# Configuração pessoal do Claude Code (as skills são versionadas)
+.claude/settings.local.json
+
+# Logs
+*.log
