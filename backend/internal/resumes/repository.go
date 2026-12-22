@@ -19,6 +19,7 @@ type Store interface {
 	Delete(ctx context.Context, id int64) error
 
 	ListTailored(ctx context.Context, status string) ([]Tailored, error)
+	GetTailored(ctx context.Context, id int64) (Tailored, error)
 	Request(ctx context.Context, applicationID int64, in RequestInput) (Tailored, error)
 	Save(ctx context.Context, in SaveInput, track string) (Tailored, error)
 	EditTailored(ctx context.Context, id int64, content string) (Tailored, error)
@@ -107,6 +108,10 @@ func (s *PostgresStore) ListTailored(ctx context.Context, status string) ([]Tail
 		return nil, err
 	}
 	return pgx.CollectRows(rows, scanTailored)
+}
+
+func (s *PostgresStore) GetTailored(ctx context.Context, id int64) (Tailored, error) {
+	return one(ctx, s.db, scanTailored, `SELECT `+tailoredCols+` FROM tailored_resumes WHERE id = $1`, id)
 }
 
 func (s *PostgresStore) Request(ctx context.Context, applicationID int64, in RequestInput) (Tailored, error) {

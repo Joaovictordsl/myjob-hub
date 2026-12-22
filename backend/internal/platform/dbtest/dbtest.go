@@ -42,7 +42,7 @@ func Open(t *testing.T) *pgxpool.Pool {
 	if err := database.Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, `TRUNCATE tailored_resumes, resumes, status_history, applications, companies
+	if _, err := db.Exec(ctx, `TRUNCATE submissions, tailored_resumes, resumes, status_history, applications, companies
 		RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatal(err)
 	}

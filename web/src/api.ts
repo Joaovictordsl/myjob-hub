@@ -35,6 +35,7 @@ export interface Application {
   currency?: string
   source?: string
   notes?: string
+  description?: string
   status: StatusValue
   applied_at?: string
   created_at: string
@@ -60,6 +61,7 @@ export interface ApplicationFields {
   currency?: string
   source?: string
   notes?: string
+  description?: string
   applied_at?: string
 }
 
@@ -99,6 +101,26 @@ export interface TailoredResume {
   content?: string
   notes?: string
   created_at: string
+}
+
+// Ocupa o lugar do e-mail nos currículos até o usuário preenchê-lo.
+export const EMAIL_PLACEHOLDER = 'SEU_EMAIL'
+
+export interface Question {
+  id: string
+  label: string
+  required?: boolean
+  options?: string[]
+  sensitive?: boolean
+  answer?: string
+}
+
+export interface Submission {
+  application_id: number
+  tailored_resume_id?: number
+  status: 'draft' | 'requested' | 'needs_input' | 'submitted'
+  questions: Question[]
+  note?: string
 }
 
 export class ApiError extends Error {
@@ -146,4 +168,10 @@ export const api = {
   editTailored: (id: number, content: string) =>
     request<TailoredResume>('PATCH', `/api/tailored-resumes/${id}`, { content }),
   removeTailored: (id: number) => request<void>('DELETE', `/api/tailored-resumes/${id}`),
+
+  submissions: () => request<Submission[]>('GET', '/api/submissions'),
+  requestSubmission: (applicationId: number, input: { tailored_resume_id: number; answers: Record<string, string> }) =>
+    request<Submission>('POST', `/api/applications/${applicationId}/submission`, input),
+  cancelSubmission: (applicationId: number) =>
+    request<void>('DELETE', `/api/applications/${applicationId}/submission`),
 }

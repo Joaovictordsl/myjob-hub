@@ -83,6 +83,10 @@ func (s *Service) ListTailored(ctx context.Context) ([]Tailored, error) {
 	return s.store.ListTailored(ctx, "")
 }
 
+func (s *Service) GetTailored(ctx context.Context, id int64) (Tailored, error) {
+	return s.store.GetTailored(ctx, id)
+}
+
 // Save grava o currículo montado para a vaga: completa o pedido em aberto ou,
 // se não houver, cria um já pronto. A trilha é a do currículo-base usado.
 func (s *Service) Save(ctx context.Context, in SaveInput) (Tailored, error) {

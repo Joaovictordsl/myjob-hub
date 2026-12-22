@@ -24,6 +24,7 @@ myjob-hub/
 │   │   ├── companies/        # empresas
 │   │   ├── mcpserver/        # ferramentas MCP sobre os Services de candidaturas e currículos
 │   │   ├── resumes/          # currículos-base e versões adaptadas por vaga
+│   │   ├── submissions/      # envio das candidaturas: perguntas, aprovação e andamento
 │   │   ├── status/           # as fases do funil (sem banco, vocabulário compartilhado)
 │   │   └── platform/         # config, banco + migrations, utilidades HTTP
 │   └── migrations/           # SQL versionado (goose), embutido no binário
@@ -43,6 +44,8 @@ myjob-hub/
 - `resumes`: os currículos-base em Markdown, por trilha (Go ou DevOps) e idioma.
 - `tailored_resumes`: o currículo de cada vaga. Nasce como pedido (`pending`) e
   fica `ready` quando o agente grava o texto. Há no máximo um pedido em aberto por vaga.
+- `submissions`: as perguntas do formulário de cada vaga, as respostas e o andamento
+  (`draft`, `requested`, `needs_input`, `submitted`). Dados sensíveis nunca são guardados.
 
 ### Fases
 
@@ -92,6 +95,8 @@ As variáveis de ambiente estão em [.env.example](.env.example).
 | POST   | `/api/applications/{id}/tailored-resumes` | pede ao agente um currículo para a vaga |
 | GET    | `/api/tailored-resumes`           | pedidos e currículos prontos                |
 | PATCH, DELETE | `/api/tailored-resumes/{id}` | edita o texto ou remove                   |
+| GET    | `/api/submissions`                | formulários e andamento dos envios          |
+| POST, DELETE | `/api/applications/{id}/submission` | aprova o envio ou tira da fila      |
 
 Exemplo:
 
@@ -123,6 +128,10 @@ banco: a API não precisa estar no ar.
 | `list_resumes`       | currículos-base completos, com filtro por trilha       |
 | `list_resume_requests` | pedidos de currículo em aberto, com a vaga           |
 | `save_tailored_resume` | grava o currículo da vaga e conclui o pedido         |
+| `save_application_form` | grava as perguntas do formulário para revisão       |
+| `list_submissions`   | formulários de todas as vagas, com as respostas        |
+| `list_submission_requests` | candidaturas aprovadas para envio                |
+| `report_submission`  | registra o resultado; enviada, a vaga vai para Candidatado |
 
 Excluir e editar currículos-base não estão disponíveis para agentes, de propósito.
 
@@ -137,6 +146,14 @@ raiz do projeto, aprove o servidor `myjob-hub` e confira com `/mcp`.
 3. A página mostra o resultado sozinha. Revise, edite se precisar e baixe o PDF.
 
 Os currículos ficam só no banco local, nunca no repositório.
+
+## Candidatura pelo agente
+
+1. `/find-jobs` busca vagas, grava a descrição, as perguntas do formulário e o currículo.
+2. Em `/candidatar`, revise e clique em **Me candidatar**. O clique aprova aquela vaga, com
+   aquele currículo e aquelas respostas.
+3. `/apply-job`, no Claude Code aberto com `claude --chrome`, preenche o formulário, anexa o PDF
+   e envia. CPF, dados de diversidade, CAPTCHA e login ficam com você.
 
 O agente recebe os currículos-base inteiros, sem busca vetorial: são poucos e cabem no
 contexto. O pgvector passa a valer a pena com um volume maior de textos.

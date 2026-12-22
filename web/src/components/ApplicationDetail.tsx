@@ -22,6 +22,7 @@ export function ApplicationDetail({ app, statuses, onChanged, onDeleted, onClose
   const [nextStatus, setNextStatus] = useState<StatusValue>(app.status)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [hasResume, setHasResume] = useState(false)
 
   const label = (s: StatusValue | null) => statuses.find((x) => x.value === s)?.label ?? s
 
@@ -29,6 +30,13 @@ export function ApplicationDetail({ app, statuses, onChanged, onDeleted, onClose
   useEffect(() => {
     api.history(app.id).then(setHistory).catch((e) => setError(e.message))
   }, [app.id, app.updated_at])
+
+  useEffect(() => {
+    api.tailoredResumes().then(
+      (list) => setHasResume(list.some((t) => t.application_id === app.id && t.status === 'ready')),
+      () => {}, // sem a lista, só não mostramos o atalho
+    )
+  }, [app.id])
 
   async function changeStatus() {
     setError(null)
@@ -150,9 +158,11 @@ export function ApplicationDetail({ app, statuses, onChanged, onDeleted, onClose
               <button className="btn-secondary" onClick={() => setEditing(true)}>
                 Editar
               </button>
-              <button className="btn-primary" onClick={() => navigate(`/candidatar?vaga=${app.id}`)}>
-                Montar currículo
-              </button>
+              {(app.status === 'interest' || hasResume) && (
+                <button className="btn-primary" onClick={() => navigate(`/candidatar?vaga=${app.id}`)}>
+                  {hasResume ? 'Ver currículo' : 'Montar currículo'}
+                </button>
+              )}
             </div>
           </>
         )}
