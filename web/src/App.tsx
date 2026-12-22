@@ -1,9 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type Application, type StatusInfo, type StatusValue } from './api'
 import { Board } from './components/Board'
 import { ApplicationForm } from './components/ApplicationForm'
 import { toPayload } from './applicationForm'
 import { ApplicationDetail } from './components/ApplicationDetail'
+import { MoonIcon, SearchIcon, SunIcon } from './components/Icons'
+import { ApplyPage } from './components/ApplyPage'
+import { NavLink } from './components/NavLink'
+import { navigate, useLocation } from './router'
+import { useTheme } from './theme'
 
 export default function App() {
   const [statuses, setStatuses] = useState<StatusInfo[]>([])
@@ -13,6 +18,29 @@ export default function App() {
   const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [search, setSearch] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+  const { theme, toggle } = useTheme()
+  const location = useLocation()
+  const applying = location.pathname === '/candidatar'
+
+  useEffect(() => {
+    // "/" e endereços desconhecidos levam ao quadro.
+    if (!['/candidaturas', '/candidatar'].includes(window.location.pathname)) {
+      window.history.replaceState(null, '', '/candidaturas')
+    }
+  }, [])
+
+  // "/" leva o foco para a busca, menos quando já se está digitando.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || el.closest('input, textarea, select')) return
+      e.preventDefault()
+      searchRef.current?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   useEffect(() => {
     Promise.all([api.statuses(), api.list()])
@@ -54,21 +82,40 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div>
-          <h1>MyJob Hub</h1>
-          <p className="subtitle">
-            {applications.length} vagas · {active} em andamento
-          </p>
-        </div>
-        <div className="topbar-actions">
+      <header className="topbar no-print">
+        <h1 className="brand">
+          <span className="brand-mark" aria-hidden="true" />
+          MyJob Hub
+        </h1>
+        <nav className="nav">
+          <NavLink to="/candidaturas" active={!applying}>
+            Candidaturas
+          </NavLink>
+          <NavLink to="/candidatar" active={applying}>
+            Candidatar
+          </NavLink>
+        </nav>
+        <div className="search">
+          <SearchIcon />
           <input
-            className="search"
+            ref={searchRef}
             type="search"
+            aria-label="Buscar empresa ou cargo"
             placeholder="Buscar empresa ou cargo"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <kbd>/</kbd>
+        </div>
+        <div className="topbar-actions">
+          <button
+            className="btn-icon"
+            onClick={toggle}
+            aria-label={theme === 'dark' ? 'Usar modo claro' : 'Usar modo escuro'}
+            title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
+          >
+            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+          </button>
           <button className="btn-primary" onClick={() => setCreating(true)} disabled={!statuses.length}>
             + Nova vaga
           </button>
@@ -76,7 +123,7 @@ export default function App() {
       </header>
 
       {error && (
-        <div className="banner">
+        <div className="banner no-print">
           {error}
           <button className="btn-ghost" onClick={() => setError(null)}>
             ✕
@@ -87,9 +134,22 @@ export default function App() {
       {loading ? (
         <p className="loading">Carregando...</p>
       ) : (
-        statuses.length > 0 && (
-          <Board statuses={statuses} applications={filtered} onMove={move} onOpen={setSelectedId} />
-        )
+        statuses.length > 0 &&
+        (applying ? (
+          <ApplyPage
+            applications={filtered}
+            statuses={statuses}
+            selectedId={Number(location.searchParams.get('vaga')) || null}
+            onChanged={upsert}
+          />
+        ) : (
+          <>
+            <p className="summary">
+              <strong>{applications.length}</strong> vagas · <strong>{active}</strong> em andamento
+            </p>
+            <Board statuses={statuses} applications={filtered} onMove={move} onOpen={setSelectedId} />
+          </>
+        ))
       )}
 
       {creating && (
@@ -101,15 +161,17 @@ export default function App() {
               submitLabel="Adicionar"
               onCancel={() => setCreating(false)}
               onSubmit={async (values) => {
-                upsert(await api.create(toPayload(values)))
+                const created = await api.create(toPayload(values))
+                upsert(created)
                 setCreating(false)
+                if (applying) navigate(`/candidatar?vaga=${created.id}`)
               }}
             />
           </div>
         </div>
       )}
 
-      {selected && (
+      {selected && !applying && (
         <ApplicationDetail
           key={`${selected.id}-${selected.status}`}
           app={selected}

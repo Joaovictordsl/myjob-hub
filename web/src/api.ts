@@ -73,6 +73,34 @@ export interface UpdateApplication extends ApplicationFields {
   company?: string
 }
 
+export type Track = 'go' | 'devops'
+
+export const trackLabels: Record<Track, string> = { go: 'Go', devops: 'DevOps' }
+
+export interface ResumeInput {
+  title: string
+  track: Track
+  language: 'pt' | 'en'
+  content: string
+}
+
+export interface Resume extends ResumeInput {
+  id: number
+  updated_at: string
+}
+
+export interface TailoredResume {
+  id: number
+  application_id: number
+  base_resume_id?: number
+  track: Track
+  status: 'pending' | 'ready'
+  job_description?: string
+  content?: string
+  notes?: string
+  created_at: string
+}
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -106,4 +134,16 @@ export const api = {
   changeStatus: (id: number, status: StatusValue, note?: string) =>
     request<Application>('POST', `/api/applications/${id}/status`, { status, note: note ?? '' }),
   history: (id: number) => request<HistoryEntry[]>('GET', `/api/applications/${id}/history`),
+
+  resumes: () => request<Resume[]>('GET', '/api/resumes'),
+  createResume: (input: ResumeInput) => request<Resume>('POST', '/api/resumes', input),
+  updateResume: (id: number, input: ResumeInput) => request<Resume>('PUT', `/api/resumes/${id}`, input),
+  removeResume: (id: number) => request<void>('DELETE', `/api/resumes/${id}`),
+
+  tailoredResumes: () => request<TailoredResume[]>('GET', '/api/tailored-resumes'),
+  requestResume: (applicationId: number, input: { track: Track; job_description: string }) =>
+    request<TailoredResume>('POST', `/api/applications/${applicationId}/tailored-resumes`, input),
+  editTailored: (id: number, content: string) =>
+    request<TailoredResume>('PATCH', `/api/tailored-resumes/${id}`, { content }),
+  removeTailored: (id: number) => request<void>('DELETE', `/api/tailored-resumes/${id}`),
 }

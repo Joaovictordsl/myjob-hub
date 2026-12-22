@@ -2,39 +2,21 @@ package applications_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 
 	"myjob-hub/backend/internal/applications"
 	"myjob-hub/backend/internal/companies"
-	"myjob-hub/backend/internal/platform/database"
+	"myjob-hub/backend/internal/platform/dbtest"
 )
 
 // Testes de ponta a ponta contra um Postgres real. Rodam só quando
 // TEST_DATABASE_URL está definida (o docker compose sobe o banco myjob_test).
 func setup(t *testing.T) *httptest.Server {
 	t.Helper()
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL não definida")
-	}
-	ctx := context.Background()
-	db, err := database.Open(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(db.Close)
-	if err := database.Migrate(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(ctx, `TRUNCATE status_history, applications, companies RESTART IDENTITY CASCADE`); err != nil {
-		t.Fatal(err)
-	}
-
+	db := dbtest.Open(t)
 	companySvc := companies.NewService(db)
 	appSvc := applications.NewService(applications.NewPostgresStore(db), companySvc)
 	mux := http.NewServeMux()

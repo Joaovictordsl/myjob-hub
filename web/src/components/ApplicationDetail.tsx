@@ -3,6 +3,7 @@ import { api, type Application, type HistoryEntry, type StatusInfo, type StatusV
 import { formatDate, formatDateTime, formatSalary, workModelLabels } from '../format'
 import { ApplicationForm } from './ApplicationForm'
 import { toPayload } from '../applicationForm'
+import { navigate } from '../router'
 
 interface Props {
   app: Application
@@ -148,6 +149,9 @@ export function ApplicationDetail({ app, statuses, onChanged, onDeleted, onClose
               </button>
               <button className="btn-secondary" onClick={() => setEditing(true)}>
                 Editar
+              </button>
+              <button className="btn-primary" onClick={() => navigate(`/candidatar?vaga=${app.id}`)}>
+                Montar currículo
               </button>
             </div>
           </>
